@@ -15,21 +15,26 @@ async def async_setup_entry(hass, entry):
     # Use the pymodbus version installed by Home Assistant's Modbus integration.
     parameters = inspect.signature(client.read_holding_registers).parameters
     slave_arg = "device_id" if "device_id" in parameters else "slave"
-    rated = {}
-    rated_at = -3600
+    cache = {}
+    last_read = {}
+
+    def interval(address):
+        if address == 129:
+            return 15
+        if address in (250, 251):
+            return 3600
+        return 30
 
     async def update():
-        nonlocal rated_at
         try:
             if not client.connected:
                 if not await client.connect():
                     raise ConnectionError("Modbus gateway unavailable")
                 await asyncio.sleep(5)
-            data = {}
-            refresh_rated = monotonic() - rated_at >= 3600 or not rated
+            data = dict(cache)
+            now = monotonic()
             for address, name, unit, signed, scale, device_class in REGISTERS:
-                if address in (250, 251) and not refresh_rated:
-                    data[address] = rated[address]
+                if address in last_read and now - last_read[address] < interval(address):
                     continue
                 response = await client.read_holding_registers(
                     address, count=1, **{slave_arg: 1})
@@ -40,16 +45,15 @@ async def async_setup_entry(hass, entry):
                 if signed and value >= 32768:
                     value -= 65536
                 data[address] = round(value * scale, 3)
-            if refresh_rated:
-                rated.update({250: data[250], 251: data[251]})
-                rated_at = monotonic()
+                cache[address] = data[address]
+                last_read[address] = now
             return data
         except Exception as err:
             raise UpdateFailed(str(err)) from err
 
     coordinator = DataUpdateCoordinator(
         hass, _LOGGER, name=DOMAIN, update_method=update,
-        update_interval=timedelta(seconds=30))
+        update_interval=timedelta(seconds=15))
     try:
         await coordinator.async_config_entry_first_refresh()
     except Exception:
