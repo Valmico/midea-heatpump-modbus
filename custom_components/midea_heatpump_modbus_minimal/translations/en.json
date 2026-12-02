@@ -1,0 +1,17 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect heat pump",
+        "data": {
+          "host": "Gateway IP address",
+          "port": "TCP port",
+          "baudrate": "RS485 baudrate (informational)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Already configured"
+    }
+  }
+}
