@@ -1,11 +1,19 @@
 {
   "domain": "midea_rs485",
   "name": "Midea Heat Pump RS485",
-  "codeowners": [],
+  "codeowners": [
+    "@Valmico"
+  ],
   "config_flow": true,
   "integration_type": "device",
   "iot_class": "local_polling",
-  "loggers": ["custom_components.midea_rs485"],
-  "requirements": ["pyserial>=3.5"],
-  "version": "0.1.0"
+  "loggers": [
+    "custom_components.midea_rs485"
+  ],
+  "requirements": [
+    "pyserial>=3.5"
+  ],
+  "version": "0.1.1",
+  "documentation": "https://github.com/Valmico/midea-heatpump-modbus",
+  "issue_tracker": "https://github.com/Valmico/midea-heatpump-modbus/issues"
 }

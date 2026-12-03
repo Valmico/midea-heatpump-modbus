@@ -137,7 +137,7 @@ SENSORS: tuple[SensorDescription, ...] = (
             key="thermal_power_kw",
             name="Thermal Power",
             device_class=SensorDeviceClass.POWER,
-            native_unit_of_measurement=UnitOfPower.KILO_WATT,
+            native_unit_of_measurement=UnitOfPower.WATT,
             state_class=SensorStateClass.MEASUREMENT,
         ),
         value_fn=lambda state: state.thermal_power_kw,
