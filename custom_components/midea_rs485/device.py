@@ -183,6 +183,7 @@ class MideaHeatPumpDevice:
         except Exception:
             self._curve_cache.clear()
             return
+        await self._read_manual_settings()
         previous = self._curve_cache.get(5, 0)
         self._curve_cache.update({5: flags, 6: selection})
         active = []
@@ -201,6 +202,38 @@ class MideaHeatPumpDevice:
             except Exception:
                 for zone in active:
                     self._curve_cache.pop(135 + zone, None)
+
+    async def _read_manual_settings(self):
+        for start, count in ((2, 1), (203, 2)):
+            try:
+                await asyncio.sleep(0.05)
+                values = await self._client.read_holding_registers(start, count)
+                self._curve_cache.update({start + i: v for i, v in enumerate(values)})
+            except Exception:
+                for address in range(start, start + count):
+                    self._curve_cache.pop(address, None)
+
+    async def async_set_manual_temperature(self, zone, temperature):
+        if zone not in (1, 2) or not 0 <= temperature <= 255 or int(temperature) != temperature:
+            raise ValueError("Invalid temperature")
+        async with self._lock:
+            shift = 8 * (zone - 1)
+            upper, lower = await self._client.read_holding_registers(203, 2)
+            minimum, maximum = (lower >> shift) & 255, (upper >> shift) & 255
+            if not 22 <= minimum <= maximum <= 70 or not minimum <= temperature <= maximum:
+                raise ValueError("Temperature outside heating limits")
+            await asyncio.sleep(0.05)
+            mode, old = await self._client.read_holding_registers(1, 2)
+            if mode != 3:
+                raise ValueError("Manual heating temperature requires heating mode")
+            await asyncio.sleep(0.05)
+            flags = (await self._client.read_holding_registers(5, 1))[0]
+            if flags & (1 << (11 + zone)):
+                raise ValueError("Disable the climate curve first")
+            new = (old & ~(255 << shift)) | (int(temperature) << shift)
+            if new != old:
+                await asyncio.sleep(0.05)
+                await self._client.write_single_register(2, new)
 
     async def async_read_curves(self, zones):
         async with self._lock:
