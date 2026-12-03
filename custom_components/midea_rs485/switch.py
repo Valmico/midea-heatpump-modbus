@@ -31,8 +31,8 @@ SWITCHES: tuple[SwitchDescription, ...] = (
             icon="mdi:chart-line", device_class=SwitchDeviceClass.SWITCH,
         ),
         value_fn=lambda state: state.climate_curve_enabled_2,
-        turn_on_fn=lambda coordinator: coordinator.device.async_set_curve_enabled(2, True),
-        turn_off_fn=lambda coordinator: coordinator.device.async_set_curve_enabled(2, False),
+        turn_on_fn=lambda coordinator: coordinator.async_change_curve(2, enabled=True),
+        turn_off_fn=lambda coordinator: coordinator.async_change_curve(2, enabled=False),
     ),
     SwitchDescription(
         entity=SwitchEntityDescription(
@@ -40,8 +40,8 @@ SWITCHES: tuple[SwitchDescription, ...] = (
             icon="mdi:chart-line", device_class=SwitchDeviceClass.SWITCH,
         ),
         value_fn=lambda state: state.climate_curve_enabled_1,
-        turn_on_fn=lambda coordinator: coordinator.device.async_set_curve_enabled(1, True),
-        turn_off_fn=lambda coordinator: coordinator.device.async_set_curve_enabled(1, False),
+        turn_on_fn=lambda coordinator: coordinator.async_change_curve(1, enabled=True),
+        turn_off_fn=lambda coordinator: coordinator.async_change_curve(1, enabled=False),
     ),
     SwitchDescription(
         entity=SwitchEntityDescription(
@@ -108,8 +108,10 @@ class MideaSwitch(MideaCoordinatorEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs: object) -> None:
         await self._description.turn_on_fn(self.coordinator)
-        await self.coordinator.async_refresh()
+        if not self.entity_description.key.startswith("climate_curve_enabled_"):
+            await self.coordinator.async_refresh()
 
     async def async_turn_off(self, **kwargs: object) -> None:
         await self._description.turn_off_fn(self.coordinator)
-        await self.coordinator.async_refresh()
+        if not self.entity_description.key.startswith("climate_curve_enabled_"):
+            await self.coordinator.async_refresh()
