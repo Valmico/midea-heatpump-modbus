@@ -47,8 +47,16 @@ class MideaDataUpdateCoordinator(DataUpdateCoordinator[DeviceState]):
     def _publish_curves(self, reads):
         if self.data is None or not self.last_update_success:
             return
+        raw = dict(self.data.raw_data)
+        registers = dict(raw.get("registers", {}))
+        for address in (2, 5, 6, 136, 137, 203, 204):
+            registers.pop(str(address), None)
+            if address in reads:
+                registers[str(address)] = reads[address]
+        raw["registers"] = registers
         self.async_set_updated_data(replace(
             self.data,
+            raw_data=raw,
             climate_curve_zone_1=reads[6] & 255 if 6 in reads else None,
             climate_curve_zone_2=(reads[6] >> 8) & 255 if 6 in reads else None,
             climate_curve_enabled_1=bool(reads[5] & 4096) if 5 in reads else None,
@@ -74,6 +82,17 @@ class MideaDataUpdateCoordinator(DataUpdateCoordinator[DeviceState]):
                 self._curve_task.cancel()
             self._curve_task = self.hass.async_create_task(self._verify_curves())
 
+    async def async_change_temperature(self, zone, temperature):
+        async with self._curve_command_lock:
+            try:
+                await self.device.async_set_manual_temperature(zone, temperature)
+            except Exception as err:
+                raise HomeAssistantError(str(err)) from err
+            self._pending_curves.setdefault(zone, {})["temperature"] = int(temperature)
+            if self._curve_task is not None:
+                self._curve_task.cancel()
+            self._curve_task = self.hass.async_create_task(self._verify_curves())
+
     async def _verify_curves(self):
         await asyncio.sleep(10)
         async with self._curve_command_lock:
@@ -84,6 +103,9 @@ class MideaDataUpdateCoordinator(DataUpdateCoordinator[DeviceState]):
             for zone, expected in pending.items():
                 actual = (reads[6] >> (8 * (zone - 1))) & 255 if 6 in reads else None
                 enabled = bool(reads[5] & (1 << (11 + zone))) if 5 in reads else None
+                manual = (reads[2] >> (8 * (zone - 1))) & 255 if 2 in reads else None
+                if "temperature" in expected and manual != expected["temperature"]:
+                    _LOGGER.warning("OG%s manual temperature verification failed", zone)
                 if ("curve" in expected and actual != expected["curve"]) or (
                     "enabled" in expected and enabled != expected["enabled"]
                 ):
