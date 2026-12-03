@@ -178,8 +178,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if not unload_ok:
+        return False
     data = hass.data[DOMAIN].pop(entry.entry_id, None)
     if data is not None:
+        await data["coordinator"].async_cancel_curve_refresh()
         transport = data["transport"]
         if transport is not None:
             await transport.close()
