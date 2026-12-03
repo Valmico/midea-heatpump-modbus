@@ -1,0 +1,42 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose connection type",
+        "description": "Select how Home Assistant should connect to the Midea-compatible heat pump."
+      },
+      "modbus_type": {
+        "title": "Choose Modbus transport",
+        "description": "Select whether your gateway exposes standard Modbus TCP or tunnels raw RTU frames over TCP."
+      },
+      "serial": {
+        "title": "Configure serial connection",
+        "description": "Enter serial port settings and integration options."
+      },
+      "modbus": {
+        "title": "Configure TCP connection",
+        "description": "Enter gateway IP settings and integration options."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Choose connection type",
+        "description": "Select how this integration should connect."
+      },
+      "modbus_type": {
+        "title": "Choose Modbus transport",
+        "description": "Select whether your gateway uses Modbus TCP or RTU over TCP."
+      },
+      "serial": {
+        "title": "Serial options",
+        "description": "Adjust serial and integration settings."
+      },
+      "modbus": {
+        "title": "TCP options",
+        "description": "Adjust TCP gateway and integration settings."
+      }
+    }
+  }
+}

@@ -1,5 +1,3 @@
-# Midea Heatpump Modbus
+# Midea Heat Pump Modbus
 
-Unofficial read-only Home Assistant integration for Midea M-Thermal and compatible heat pumps via Modbus TCP.
-
-Add this repository to HACS as a custom Integration repository, download and restart HA. Configure the gateway IP and port. Baudrate is informational; set it on the RS485 gateway. Slave ID is 1. Disable overlapping YAML polling. Experimental, not hardware-tested.
+Recovered baseline 0.1.0 from a running Home Assistant installation. Domain: `midea_rs485`. Original translations not yet recovered. This baseline has not been validated in CI. Do not replace an existing installation until verified.
