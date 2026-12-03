@@ -38,9 +38,4 @@ class MideaCurveSelect(MideaCoordinatorEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         if option not in self.options:
             raise HomeAssistantError("Invalid curve")
-        try:
-            await self.coordinator.device.async_set_curve(self._zone, int(option))
-        except Exception as err:
-            raise HomeAssistantError(str(err)) from err
-        finally:
-            await self.coordinator.async_refresh()
+        await self.coordinator.async_change_curve(self._zone, curve=int(option))
