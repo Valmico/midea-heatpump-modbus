@@ -100,28 +100,6 @@ SENSORS: tuple[SensorDescription, ...] = (
     ),
     SensorDescription(
         entity=SensorEntityDescription(
-            key="climate_curve_zone_1",
-            name="Climate Curve Zone 1",
-            state_class=SensorStateClass.MEASUREMENT,
-            icon="mdi:chart-bell-curve-cumulative",
-        ),
-        value_fn=lambda state: float(state.climate_curve_zone_1)
-        if state.climate_curve_zone_1 is not None
-        else None,
-    ),
-    SensorDescription(
-        entity=SensorEntityDescription(
-            key="climate_curve_zone_2",
-            name="Climate Curve Zone 2",
-            state_class=SensorStateClass.MEASUREMENT,
-            icon="mdi:chart-bell-curve-cumulative",
-        ),
-        value_fn=lambda state: float(state.climate_curve_zone_2)
-        if state.climate_curve_zone_2 is not None
-        else None,
-    ),
-    SensorDescription(
-        entity=SensorEntityDescription(
             key="outdoor_temperature",
             name="Outdoor Temperature",
             device_class=SensorDeviceClass.TEMPERATURE,
