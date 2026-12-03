@@ -27,6 +27,24 @@ class SwitchDescription:
 SWITCHES: tuple[SwitchDescription, ...] = (
     SwitchDescription(
         entity=SwitchEntityDescription(
+            key="climate_curve_enabled_2", name="OG2 Climate Curve",
+            icon="mdi:chart-line", device_class=SwitchDeviceClass.SWITCH,
+        ),
+        value_fn=lambda state: state.climate_curve_enabled_2,
+        turn_on_fn=lambda coordinator: coordinator.device.async_set_curve_enabled(2, True),
+        turn_off_fn=lambda coordinator: coordinator.device.async_set_curve_enabled(2, False),
+    ),
+    SwitchDescription(
+        entity=SwitchEntityDescription(
+            key="climate_curve_enabled_1", name="OG1 Climate Curve",
+            icon="mdi:chart-line", device_class=SwitchDeviceClass.SWITCH,
+        ),
+        value_fn=lambda state: state.climate_curve_enabled_1,
+        turn_on_fn=lambda coordinator: coordinator.device.async_set_curve_enabled(1, True),
+        turn_off_fn=lambda coordinator: coordinator.device.async_set_curve_enabled(1, False),
+    ),
+    SwitchDescription(
+        entity=SwitchEntityDescription(
             key="og1_heating_enabled",
             name="OG1 Heating",
             icon="mdi:heating-coil",
@@ -90,8 +108,8 @@ class MideaSwitch(MideaCoordinatorEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs: object) -> None:
         await self._description.turn_on_fn(self.coordinator)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_refresh()
 
     async def async_turn_off(self, **kwargs: object) -> None:
         await self._description.turn_off_fn(self.coordinator)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_refresh()

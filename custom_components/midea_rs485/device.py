@@ -4,7 +4,7 @@ import asyncio
 import time
 from dataclasses import dataclass
 
-from .const import HeaterPowerMode, ProtocolProfile, SLOW_POLL_INTERVAL_SECONDS
+from .const import CURVE_POLL_INTERVAL_SECONDS, HeaterPowerMode, ProtocolProfile, SLOW_POLL_INTERVAL_SECONDS
 from .models import DeviceState, IntegrationOptions
 from .protocol import MideaModbusClient
 
@@ -50,9 +50,13 @@ class MideaHeatPumpDevice:
         self._registers = PROFILE_MAP[options.protocol_profile]
         self._slow_cache: dict[int, int] = {}
         self._slow_cache_at = 0.0
+        self._curve_cache: dict[int, int] = {}
+        self._curve_cache_at = float("-inf")
+        self._lock = asyncio.Lock()
 
     async def async_read_state(self) -> DeviceState:
-        reads = await self._read_required_registers()
+        async with self._lock:
+            reads = await self._read_required_registers()
 
         control_word = reads[self._registers.control_word]
         status_word_1 = reads[self._registers.status_word_1]
@@ -80,8 +84,12 @@ class MideaHeatPumpDevice:
             compressor_frequency_hz=float(reads[self._registers.compressor_frequency]),
             compressor_target_frequency_hz=float(reads[self._registers.compressor_target_frequency]),
             pmv_opening_percent=float(reads[self._registers.pmv_opening]),
-            climate_curve_zone_1=reads[self._registers.climate_curve_selection] & 0x00FF,
-            climate_curve_zone_2=(reads[self._registers.climate_curve_selection] >> 8) & 0x00FF,
+            climate_curve_zone_1=reads[6] & 0x00FF if 6 in reads else None,
+            climate_curve_zone_2=(reads[6] >> 8) & 0x00FF if 6 in reads else None,
+            climate_curve_enabled_1=bool(reads[5] & (1 << 12)) if 5 in reads else None,
+            climate_curve_enabled_2=bool(reads[5] & (1 << 13)) if 5 in reads else None,
+            climate_curve_target_1=self._to_signed_temperature(reads[136]) if 136 in reads else None,
+            climate_curve_target_2=self._to_signed_temperature(reads[137]) if 137 in reads else None,
             water_inlet_temperature=self._to_signed_temperature(
                 reads[self._registers.water_inlet_temperature],
             ),
@@ -131,12 +139,32 @@ class MideaHeatPumpDevice:
         await self._write_control_bit(bit=self._registers.dhw_control_bit, enabled=enabled)
 
     async def _write_control_bit(self, bit: int, enabled: bool) -> None:
-        control_word = (await self._client.read_holding_registers(0, 1))[0]
-        if enabled:
-            new_value = control_word | (1 << bit)
-        else:
-            new_value = control_word & ~(1 << bit)
-        await self._client.write_single_register(0, new_value)
+        await self._write_masked(0, 1 << bit, (1 << bit) if enabled else 0)
+
+    async def async_set_curve_enabled(self, zone: int, enabled: bool) -> None:
+        if zone not in (1, 2):
+            raise ValueError("Invalid zone")
+        mask = 1 << (11 + zone)
+        await self._write_masked(5, mask, mask if enabled else 0)
+
+    async def async_set_curve(self, zone: int, curve: int) -> None:
+        if zone not in (1, 2) or curve not in range(1, 10):
+            raise ValueError("Invalid zone or curve")
+        shift = 8 * (zone - 1)
+        await self._write_masked(6, 0xFF << shift, curve << shift)
+
+    async def _write_masked(self, address: int, mask: int, value: int) -> None:
+        async with self._lock:
+            if address in (5, 6):
+                self._curve_cache_at = float("-inf")
+            old = (await self._client.read_holding_registers(address, 1))[0]
+            new = (old & ~mask) | (value & mask)
+            if new != old:
+                await self._client.write_single_register(address, new)
+            if address in (5, 6):
+                actual = (await self._client.read_holding_registers(address, 1))[0]
+                if (actual & mask) != (value & mask):
+                    raise RuntimeError(f"Register {address} did not confirm requested value")
 
     async def _read_required_registers(self) -> dict[int, int]:
         fast_groups = (
@@ -151,7 +179,6 @@ class MideaHeatPumpDevice:
             (140, 1),
         )
         slow_groups = (
-            (6, 1),
             (209, 2),
             (250, 3),
         )
@@ -176,6 +203,19 @@ class MideaHeatPumpDevice:
             self._slow_cache = slow_values
             self._slow_cache_at = time.monotonic()
 
+        if time.monotonic() - self._curve_cache_at >= CURVE_POLL_INTERVAL_SECONDS:
+            curve_values: dict[int, int] = {}
+            for start, count in ((5, 2), (136, 2)):
+                try:
+                    registers = await self._client.read_holding_registers(start, count)
+                    curve_values.update({start + i: v for i, v in enumerate(registers)})
+                except Exception:
+                    # Optional registers must not break existing telemetry.
+                    pass
+                await asyncio.sleep(0.05)
+            self._curve_cache = curve_values
+            self._curve_cache_at = time.monotonic()
+        values.update(self._curve_cache)
         values.update(self._slow_cache)
         return values
 

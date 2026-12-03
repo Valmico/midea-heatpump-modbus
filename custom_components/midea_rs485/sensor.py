@@ -32,6 +32,24 @@ class SensorDescription:
 SENSORS: tuple[SensorDescription, ...] = (
     SensorDescription(
         entity=SensorEntityDescription(
+            key="climate_curve_target_2", name="OG2 Climate Curve Target",
+            device_class=SensorDeviceClass.TEMPERATURE,
+            native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+            state_class=SensorStateClass.MEASUREMENT,
+        ),
+        value_fn=lambda state: state.climate_curve_target_2,
+    ),
+    SensorDescription(
+        entity=SensorEntityDescription(
+            key="climate_curve_target_1", name="OG1 Climate Curve Target",
+            device_class=SensorDeviceClass.TEMPERATURE,
+            native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+            state_class=SensorStateClass.MEASUREMENT,
+        ),
+        value_fn=lambda state: state.climate_curve_target_1,
+    ),
+    SensorDescription(
+        entity=SensorEntityDescription(
             key="compressor_frequency_hz",
             name="Compressor Frequency",
             native_unit_of_measurement="Hz",

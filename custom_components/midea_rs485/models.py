@@ -50,6 +50,10 @@ class DeviceState:
     heat_exchanger_temperature: float | None = None
     climate_curve_zone_1: int | None = None
     climate_curve_zone_2: int | None = None
+    climate_curve_enabled_1: bool | None = None
+    climate_curve_enabled_2: bool | None = None
+    climate_curve_target_1: float | None = None
+    climate_curve_target_2: float | None = None
     outdoor_temperature: float | None = None
     og1_temperature: float | None = None
     og2_temperature: float | None = None

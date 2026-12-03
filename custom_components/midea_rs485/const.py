@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import Final
 
 DOMAIN: Final = "midea_rs485"
-PLATFORMS: Final = ("sensor", "binary_sensor", "switch")
+PLATFORMS: Final = ("sensor", "binary_sensor", "switch", "select")
 
 DEFAULT_NAME: Final = "Midea Heat Pump"
 DEFAULT_DEVICE_ADDRESS: Final = 1
@@ -76,3 +76,5 @@ REGISTER_RUNTIME_BASE: Final = 100
 REGISTER_RUNTIME_COUNT: Final = 47
 REGISTER_PARAMETERS_BASE: Final = 209
 REGISTER_PARAMETERS_COUNT: Final = 44
+
+CURVE_POLL_INTERVAL_SECONDS: Final = 300
