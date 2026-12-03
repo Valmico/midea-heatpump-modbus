@@ -54,7 +54,7 @@ SENSORS: tuple[SensorDescription, ...] = (
         entity=SensorEntityDescription(
             key="pmv_opening_percent",
             name="PMV Opening",
-            native_unit_of_measurement="%",
+            native_unit_of_measurement="P",
             state_class=SensorStateClass.MEASUREMENT,
             icon="mdi:valve",
         ),
