@@ -88,8 +88,8 @@ class MideaHeatPumpDevice:
             climate_curve_zone_2=(reads[6] >> 8) & 0x00FF if 6 in reads else None,
             climate_curve_enabled_1=bool(reads[5] & (1 << 12)) if 5 in reads else None,
             climate_curve_enabled_2=bool(reads[5] & (1 << 13)) if 5 in reads else None,
-            climate_curve_target_1=self._to_signed_temperature(reads[136]) if 136 in reads else None,
-            climate_curve_target_2=self._to_signed_temperature(reads[137]) if 137 in reads else None,
+            climate_curve_target_1=self.curve_target(reads, 1),
+            climate_curve_target_2=self.curve_target(reads, 2),
             water_inlet_temperature=self._to_signed_temperature(
                 reads[self._registers.water_inlet_temperature],
             ),
@@ -155,22 +155,65 @@ class MideaHeatPumpDevice:
 
     async def _write_masked(self, address: int, mask: int, value: int) -> None:
         async with self._lock:
-            if address in (5, 6):
-                self._curve_cache_at = float("-inf")
             old = (await self._client.read_holding_registers(address, 1))[0]
             new = (old & ~mask) | (value & mask)
             if new != old:
                 await self._client.write_single_register(address, new)
-            if address in (5, 6):
-                actual = (await self._client.read_holding_registers(address, 1))[0]
+            if address == 5:
+                actual = (await self._client.read_holding_registers(5, 1))[0]
+                self._curve_cache[5] = actual
+                for zone in (1, 2):
+                    if not actual & (1 << (11 + zone)):
+                        self._curve_cache.pop(135 + zone, None)
                 if (actual & mask) != (value & mask):
-                    raise RuntimeError(f"Register {address} did not confirm requested value")
+                    raise RuntimeError("Curve activation not confirmed")
+
+    @staticmethod
+    def curve_target(reads, zone):
+        if 5 not in reads:
+            return None
+        if not reads[5] & (1 << (11 + zone)):
+            return 0.0
+        value = reads.get(135 + zone)
+        return None if value in (None, 255) else MideaHeatPumpDevice._to_signed_temperature(value)
+
+    async def _read_curves(self, zones):
+        try:
+            flags, selection = await self._client.read_holding_registers(5, 2)
+        except Exception:
+            self._curve_cache.clear()
+            return
+        previous = self._curve_cache.get(5, 0)
+        self._curve_cache.update({5: flags, 6: selection})
+        active = []
+        for zone in (1, 2):
+            bit = 1 << (11 + zone)
+            if not flags & bit:
+                self._curve_cache.pop(135 + zone, None)
+            elif zone in zones or not previous & bit:
+                active.append(zone)
+        if active:
+            start = 135 + active[0]
+            try:
+                await asyncio.sleep(0.05)
+                values = await self._client.read_holding_registers(start, len(active))
+                self._curve_cache.update({start + i: v for i, v in enumerate(values)})
+            except Exception:
+                for zone in active:
+                    self._curve_cache.pop(135 + zone, None)
+
+    async def async_read_curves(self, zones):
+        async with self._lock:
+            await self._read_curves(zones)
+            return dict(self._curve_cache)
+
+    def curve_snapshot(self):
+        return dict(self._curve_cache)
 
     async def _read_required_registers(self) -> dict[int, int]:
         fast_groups = (
             (0, 1),
-            (100, 1),
-            (101, 1),
+            (100, 2),
             (103, 2),
             (106, 2),
             (110, 2),
@@ -204,16 +247,7 @@ class MideaHeatPumpDevice:
             self._slow_cache_at = time.monotonic()
 
         if time.monotonic() - self._curve_cache_at >= CURVE_POLL_INTERVAL_SECONDS:
-            curve_values: dict[int, int] = {}
-            for start, count in ((5, 2), (136, 2)):
-                try:
-                    registers = await self._client.read_holding_registers(start, count)
-                    curve_values.update({start + i: v for i, v in enumerate(registers)})
-                except Exception:
-                    # Optional registers must not break existing telemetry.
-                    pass
-                await asyncio.sleep(0.05)
-            self._curve_cache = curve_values
+            await self._read_curves({1, 2})
             self._curve_cache_at = time.monotonic()
         values.update(self._curve_cache)
         values.update(self._slow_cache)
